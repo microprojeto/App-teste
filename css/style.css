@@ -161,12 +161,12 @@ body {
   background-color: #7E848E;
 }
 
-/* Título do topo da tela Virais start */
+/* Título do topo da tela Virais */
 #reels-header-title {
   text-transform: none !important;
 }
 
-/* Reels / Virais start Scroll Snap */
+/* Reels / Virais Scroll Snap */
 #reels-feed {
   flex: 1;
   overflow-y: auto;
@@ -186,6 +186,38 @@ body {
   align-items: center;
   justify-content: center;
   overflow: hidden;
+}
+
+/* Toggle da Rolagem automática no menu ☰ de Virais */
+.viral-toggle {
+  position: relative;
+  width: 34px;
+  height: 18px;
+  border-radius: 999px;
+  background-color: #D4D4D8;
+  transition: background-color 0.18s ease;
+  flex-shrink: 0;
+}
+
+.viral-toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background-color: #ffffff;
+  transition: transform 0.18s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.viral-toggle.is-on {
+  background-color: #111111;
+}
+
+.viral-toggle.is-on::after {
+  transform: translateX(16px);
 }
 
 .no-scrollbar::-webkit-scrollbar {
