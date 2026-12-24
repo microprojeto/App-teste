@@ -25,6 +25,10 @@ const INITIAL_STORE = {
     followers: 0,
     following: 0
   },
+  viralPrefs: {
+    autoScroll: false,
+    initialAudioMuted: true
+  },
   hiddenViralIds: [],
   blockedAuthors: [],
   stories: [],
@@ -72,6 +76,9 @@ function loadStore() {
     if (typeof parsed.user.linkUrl !== 'string') parsed.user.linkUrl = '';
     if (typeof parsed.user.linkTitle !== 'string') parsed.user.linkTitle = '';
     if (typeof parsed.user.location !== 'string') parsed.user.location = '';
+    if (!parsed.viralPrefs) {
+      parsed.viralPrefs = { autoScroll: false, initialAudioMuted: true };
+    }
     if (!Array.isArray(parsed.hiddenViralIds)) parsed.hiddenViralIds = [];
     if (!Array.isArray(parsed.blockedAuthors)) parsed.blockedAuthors = [];
     if (!Array.isArray(parsed.stories)) parsed.stories = [];
@@ -510,6 +517,7 @@ const CentralVideoController = {
   muted: true,
 
   init() {
+    this.muted = store.viralPrefs?.initialAudioMuted !== false;
     if (this.observer) this.observer.disconnect();
     this.observer = new IntersectionObserver((entries) => {
       entries.forEach(entry => {
@@ -780,8 +788,18 @@ function createPostCardHTML(post) {
 }
 
 // ----------------------------------------------------------------------------
-// TELA VIRAIS START
+// TELA VIRAIS
 // ----------------------------------------------------------------------------
+function syncViralMenuUI() {
+  const autoToggle = document.getElementById('viral-autoplay-toggle');
+  const audioState = document.getElementById('viral-audio-state');
+  const isAutoOn = Boolean(store.viralPrefs?.autoScroll);
+  const isMuted = store.viralPrefs?.initialAudioMuted !== false;
+
+  if (autoToggle) autoToggle.classList.toggle('is-on', isAutoOn);
+  if (audioState) audioState.textContent = isMuted ? 'Mudo' : 'Som';
+}
+
 function toggleViralDecisionsSheet(e) {
   if (e) e.stopPropagation();
   const sheet = document.getElementById('viral-decisions-sheet');
@@ -789,6 +807,7 @@ function toggleViralDecisionsSheet(e) {
   if (!sheet || !backdrop) return;
   const isHidden = sheet.classList.contains('hidden');
   if (isHidden) {
+    syncViralMenuUI();
     sheet.classList.remove('hidden');
     backdrop.classList.remove('hidden');
   } else {
@@ -801,55 +820,35 @@ function closeViralDecisionsSheet() {
   document.getElementById('viral-decisions-backdrop')?.classList.add('hidden');
 }
 
-function getCurrentVisibleViralPost() {
-  const videos = store.posts.filter(
-    p => p.mediaType === 'video' &&
-    !store.hiddenViralIds.includes(p.id) &&
-    !store.blockedAuthors.includes(p.authorHandle)
-  );
-  if (!videos.length) return null;
-
-  const container = document.getElementById('reels-feed');
-  if (!container) return videos[0];
-  const slides = Array.from(container.querySelectorAll('.reel-slide'));
-  if (!slides.length) return videos[0];
-
-  const cRect = container.getBoundingClientRect();
-  let bestIdx = 0;
-  let bestDist = Infinity;
-
-  slides.forEach((slide, idx) => {
-    const r = slide.getBoundingClientRect();
-    const dist = Math.abs(r.top - cRect.top);
-    if (dist < bestDist) {
-      bestDist = dist;
-      bestIdx = idx;
-    }
-  });
-
-  return videos[bestIdx] || videos[0];
+function closeViralAboutModal() {
+  document.getElementById('viral-about-modal')?.classList.add('hidden');
 }
 
-function handleViralDecision(action) {
-  closeViralDecisionsSheet();
-  const currentPost = getCurrentVisibleViralPost();
+function handleViralMenuAction(action) {
+  if (!store.viralPrefs) {
+    store.viralPrefs = { autoScroll: false, initialAudioMuted: true };
+  }
 
-  if (action === 'not-interested') {
-    if (currentPost && !store.hiddenViralIds.includes(currentPost.id)) {
-      store.hiddenViralIds.push(currentPost.id);
-      saveStore();
-      renderReels();
-    }
-    openToast('Marcado como: Não tenho interesse');
-  } else if (action === 'report') {
-    openToast('Denúncia enviada para análise do Koneat');
-  } else if (action === 'block') {
-    if (currentPost && currentPost.authorHandle && !store.blockedAuthors.includes(currentPost.authorHandle)) {
-      store.blockedAuthors.push(currentPost.authorHandle);
-      saveStore();
-      renderReels();
-    }
-    openToast('Criador bloqueado');
+  if (action === 'autoplay') {
+    store.viralPrefs.autoScroll = !store.viralPrefs.autoScroll;
+    saveStore();
+    syncViralMenuUI();
+    openToast(store.viralPrefs.autoScroll ? 'Rolagem automática ativada' : 'Rolagem automática desativada');
+  } else if (action === 'audio') {
+    store.viralPrefs.initialAudioMuted = !store.viralPrefs.initialAudioMuted;
+    CentralVideoController.muted = store.viralPrefs.initialAudioMuted;
+    document.querySelectorAll('video.koneat-video').forEach(v => {
+      v.muted = CentralVideoController.muted;
+    });
+    saveStore();
+    syncViralMenuUI();
+    openToast(store.viralPrefs.initialAudioMuted ? 'Áudio inicial: Mudo' : 'Áudio inicial: Com som');
+  } else if (action === 'preferences') {
+    closeViralDecisionsSheet();
+    openToast('Preferências de conteúdo salvas localmente');
+  } else if (action === 'about') {
+    closeViralDecisionsSheet();
+    document.getElementById('viral-about-modal')?.classList.remove('hidden');
   }
 }
 
